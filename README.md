@@ -80,6 +80,39 @@ Die Server-Schnittstelle in `server.ts`:
 | `POST` | `/api/ai/timeline` | Zeitplan über Ollama, sonst Fünf-Phasen-Vorgabe |
 | `POST` | `/api/ai/critique` | Anmerkungs-Kritik über Ollama, sonst feste Hinweise |
 
+Werkstatt- und Nextcloud-Aufrufe laufen nicht über diesen Server, sondern direkt vom Browser an die konfigurierten Adressen.
+
+### Umgebungsvariablen im Detail
+
+| Variable | Wirkt in | Standard | Wirkung |
+|---|---|---|---|
+| `OLLAMA_URL` / `OLLAMA_MODEL` | Serverprozess | `http://127.0.0.1:11434` / `qwen2.5vl:7b` | KI-Routen des Servers, 20 s Zeitlimit, JSON-Modus über `/api/chat`. |
+| `HOST` | Serverprozess | `127.0.0.1` | Bindeadresse. `0.0.0.0` macht die Schnittstellen im ganzen Netzwerk erreichbar (siehe „Sicherheit“). |
+| `PORT` | Serverprozess | `5175` | Port in Entwicklung und Produktion. |
+| `VITE_NEXTCLOUD_*` | Vite-Client | nicht gesetzt | WebDAV: Projekt-JSON, Markdown und CSV unter `/ArtisPlan/exports`. |
+| `VITE_WERKSTATT_API_URL` | Vite-Client | nicht gesetzt (in `.env.example` auskommentiert) | Schaltet den Zeitplan-Abgleich ein: `PUT …/roadmaps/{project.id}`, verzögert nach der letzten Änderung. |
+| `VITE_WERKSTATT_TOKEN` | Vite-Client | leer | Anmeldung im Einzelbetrieb. Ein `?auth_token=` aus dem iframe des Companion-Dashboards hat **Vorrang**. |
+| `VITE_WERKSTATT_DOMAIN_TAG` | Vite-Client | `ARC` | Domänenkennung im Roadmap-Payload. |
+| `VITE_COMPANION_API_URL` | Vite-Client | aus der Werkstatt-URL abgeleitet (ohne Suffix `/werkstatt`), sonst nicht gesetzt | `/ideas`, `/vitals`, `/annotations/{projectName}`. Beide Variablen leer lassen, um jede Dashboard-Anbindung abzuschalten. |
+
+`VITE_`-Variablen werden beim Start des Vite-Servers gelesen. Nach einer Änderung in `.env` oder `.env.local` den Server neu starten.
+
+Zeitplan-Abgleich (`src/lib/werkstattSync.ts`):
+
+- Der Roadmap-Schlüssel ist die stabile `project.id`. Eine Umbenennung des Projekts verwaist die Roadmap im Dashboard nicht.
+- Der Payload enthält immer `confirm: "AUTORISIERT"`, sonst überschreibt die Gegenseite nicht.
+- Gesendet wird 1,5 s nach der letzten Änderung. Ein noch laufendes `PUT` wird per `AbortController` abgebrochen, sobald ein neuerer Stand vorliegt.
+- Fehler erscheinen nur als `console.warn`. Sie ändern weder den Nextcloud-Status noch blockieren sie die Leinwand.
+
+### Häufige Stolperstellen
+
+| Symptom | Ursache | Abhilfe |
+|---|---|---|
+| Kein `PUT` an das Dashboard | `VITE_WERKSTATT_API_URL` fehlt oder ist auskommentiert | In `.env` bzw. `.env.local` setzen, Vite-Server neu starten. |
+| Ideen-Pool oder Systemstatus sprechen das Dashboard an, obwohl der Zeitplan-Abgleich aus ist | `VITE_COMPANION_API_URL` ist gesetzt | Leer lassen, wenn nur der Zeitplan-Abgleich oder gar nichts angebunden sein soll. Die Ableitung aus der Werkstatt-URL greift nur, wenn diese gesetzt ist. |
+| KI liefert immer dieselbe Vorgabe-Palette | Ollama nicht erreichbar, Modell fehlt, Antwort kein JSON oder länger als 20 s | Erwartetes Verhalten. `ollama list` prüfen und im Serverlog nach `Ollama unreachable…` suchen. |
+| Nextcloud-Sicherung fehlt | App-Passwort oder WebDAV-URL falsch | App-Passwort statt Kontopasswort nutzen. Die Sicherung scheitert nur mit `console.warn`, die Leinwand speichert weiter im Browser. |
+
 ## Sicherheit
 
 - **`VITE_`-Variablen landen im Browser-Code.** Wer die Seite laden kann, kann `VITE_NEXTCLOUD_APP_PASSWORD` und `VITE_WERKSTATT_TOKEN` aus dem ausgelieferten JavaScript lesen. Deshalb nur auf einem Rechner nutzen, den nur du erreichst, und ein eigenes App-Passwort mit minimalen Rechten verwenden, das du jederzeit widerrufen kannst.
