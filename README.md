@@ -69,7 +69,7 @@ Alles ist ohne Konfiguration abschaltbar. Vorlage: `.env.example`.
 |---|---|---|
 | **Ollama** (KI) | `OLLAMA_URL`, `OLLAMA_MODEL` (Standard `http://127.0.0.1:11434`, `qwen2.5vl:7b`) | Mood-Board-Generator, Zeitplan-Generator und Anmerkungs-Kritik. Ist Ollama nicht erreichbar, liefert der Server **feste Vorgabewerte** und zeigt nicht an, dass es Vorgaben sind. |
 | **Nextcloud** (Sicherung, Export) | `VITE_NEXTCLOUD_URL`, `VITE_NEXTCLOUD_USER`, `VITE_NEXTCLOUD_APP_PASSWORD` | Projekt-Sicherung als JSON, Projektbeschreibung als Markdown und Zeitplan als CSV über WebDAV nach `/ArtisPlan/exports`. |
-| **Companion-Dashboard** (eigenes, nicht öffentliches Projekt) | `VITE_WERKSTATT_API_URL`, `VITE_WERKSTATT_TOKEN`, `VITE_WERKSTATT_DOMAIN_TAG`, `VITE_COMPANION_API_URL` | Meilensteine an ein separates Dashboard senden, Ideen-Pool importieren, Systemstatus zeigen. Ohne Konfiguration passiert nichts. |
+| **[pke-werkstattdashboard](https://github.com/pilzkeramik/pke-werkstattdashboard)** | `VITE_WERKSTATT_API_URL`, `VITE_WERKSTATT_TOKEN`, `VITE_WERKSTATT_DOMAIN_TAG`, `VITE_COMPANION_API_URL` | Vorhandene optionale Anbindung für Roadmap-Meilensteine, Ideen-Pool, Systemstatus und Anmerkungen. Ohne Konfiguration passiert nichts. |
 
 Die Server-Schnittstelle in `server.ts`:
 
@@ -81,6 +81,8 @@ Die Server-Schnittstelle in `server.ts`:
 | `POST` | `/api/ai/critique` | Anmerkungs-Kritik über Ollama, sonst feste Hinweise |
 
 Werkstatt- und Nextcloud-Aufrufe laufen nicht über diesen Server, sondern direkt vom Browser an die konfigurierten Adressen.
+
+Die Werkstatt-Anbindung erwartet eine API mit `PUT /api/werkstatt/roadmaps/{project.id}` sowie – für Ideen-Pool, Systemstatus und Anmerkungen – `GET /api/ideas`, `GET /api/vitals` und `PUT /api/annotations/{projectName}`. ArtisPlan sendet ein konfiguriertes Token im Header `X-OS-Token`; in einer Dashboard-Einbettung kann es stattdessen über `?auth_token=` übergeben werden. Ob das Dashboard diese Routen bereits anbietet, muss dort geprüft werden; bei abweichenden Routen ist der Adapter in `src/lib/werkstattSync.ts` bzw. `src/lib/companionBridge.ts` anzupassen.
 
 ### Umgebungsvariablen im Detail
 
